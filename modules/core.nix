@@ -78,6 +78,7 @@ in
     ./network
     ./firewall
     ./dhcp
+    ./wireless
   ];
 
   options.openwrt = lib.mkOption {
@@ -110,5 +111,24 @@ in
     };
   };
 
-  config.uci.settings = lib.filterAttrs (_: v: v != { }) (lib.mapAttrs toSettings config.openwrt);
+  # Cross-section checks of the typed modules (like NixOS `assertions`),
+  # enforced when nuci reads `uci.settings`.
+  options.openwrtAssertions = lib.mkOption {
+    type = lib.types.listOf (
+      lib.types.submodule {
+        options.assertion = lib.mkOption { type = lib.types.bool; };
+        options.message = lib.mkOption { type = lib.types.str; };
+      }
+    );
+    default = [ ];
+    internal = true;
+  };
+
+  config.uci.settings =
+    let
+      failed = map (a: a.message) (lib.filter (a: !a.assertion) config.openwrtAssertions);
+    in
+    lib.throwIf (failed != [ ]) "\nFailed assertions:\n${lib.concatMapStrings (m: "- ${m}\n") failed}" (
+      lib.filterAttrs (_: v: v != { }) (lib.mapAttrs toSettings config.openwrt)
+    );
 }

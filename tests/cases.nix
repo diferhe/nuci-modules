@@ -329,4 +329,160 @@
     ];
     expected = { };
   };
+
+  # MediaTek SDK MLO: one wifi-mld + one member wifi-iface per radio, plus a
+  # legacy per-band network.
+  wifi-mtk-mlo = {
+    modules = [
+      {
+        openwrt.wireless = {
+          wifi-device.radio0 = {
+            type = "mac80211";
+            band = "2g";
+            channel = 11;
+            htmode = "EHT20";
+            country = "PL";
+            noscan = true;
+          };
+          wifi-device.radio2 = {
+            type = "mac80211";
+            band = "6g";
+            channel = 65;
+            htmode = "EHT160";
+            mbssid = 1;
+          };
+          wifi-mld.ap_mld_1 = {
+            mld_id = 1;
+            ifname = "ap-mld-1";
+            ssid = "home";
+            key = "@wifi_key_mld@";
+            encryption_rsno_2 = "sae-ext";
+            sae_pwe = 2;
+          };
+          wifi-iface = {
+            mld_2g = {
+              device = "radio0";
+              network = "lan";
+              mode = "ap";
+              mld_id = 1;
+              encryption = "psk2";
+              encryption_rsno = "sae";
+              ieee80211w = 1;
+            };
+            mld_6g = {
+              device = "radio2";
+              network = "lan";
+              mode = "ap";
+              mld_id = 1;
+              encryption = "sae";
+              ieee80211w = 2;
+            };
+            legacy_2g = {
+              device = "radio0";
+              network = "lan";
+              mode = "ap";
+              ssid = "home 2.4"; # spaces are fine outside wifi-mld
+              encryption = "psk2";
+              key = "@wifi_key_2g@";
+              vif_txpower = 15; # untyped option passes through
+            };
+          };
+        };
+      }
+    ];
+    expected.wireless = {
+      radio0 = {
+        _type = "wifi-device";
+        type = "mac80211";
+        band = "2g";
+        channel = 11;
+        htmode = "EHT20";
+        country = "PL";
+        noscan = true;
+      };
+      radio2 = {
+        _type = "wifi-device";
+        type = "mac80211";
+        band = "6g";
+        channel = 65;
+        htmode = "EHT160";
+        mbssid = 1;
+      };
+      ap_mld_1 = {
+        _type = "wifi-mld";
+        mld_id = 1;
+        ifname = "ap-mld-1";
+        ssid = "home";
+        key = "@wifi_key_mld@";
+        encryption_rsno_2 = "sae-ext";
+        sae_pwe = 2;
+      };
+      mld_2g = {
+        _type = "wifi-iface";
+        device = "radio0";
+        network = "lan";
+        mode = "ap";
+        mld_id = 1;
+        encryption = "psk2";
+        encryption_rsno = "sae";
+        ieee80211w = 1;
+      };
+      mld_6g = {
+        _type = "wifi-iface";
+        device = "radio2";
+        network = "lan";
+        mode = "ap";
+        mld_id = 1;
+        encryption = "sae";
+        ieee80211w = 2;
+      };
+      legacy_2g = {
+        _type = "wifi-iface";
+        device = "radio0";
+        network = "lan";
+        mode = "ap";
+        ssid = "home 2.4";
+        encryption = "psk2";
+        key = "@wifi_key_2g@";
+        vif_txpower = 15;
+      };
+    };
+  };
+
+  # Upstream OpenWrt MLO: one wifi-iface over several radios.
+  wifi-upstream-mlo = {
+    modules = [
+      {
+        openwrt.wireless."@wifi-iface" = [
+          {
+            device = [
+              "radio0"
+              "radio1"
+            ];
+            mlo = true;
+            mode = "ap";
+            network = "lan";
+            ssid = "home";
+            encryption = "sae";
+            key = "@wifi_key@";
+          }
+        ];
+      }
+    ];
+    expected.wireless.wifi-iface = [
+      {
+        _type = "wifi-iface";
+        device = [
+          "radio0"
+          "radio1"
+        ];
+        mlo = true;
+        mode = "ap";
+        network = "lan";
+        ssid = "home";
+        encryption = "sae";
+        key = "@wifi_key@";
+      }
+    ];
+  };
 }

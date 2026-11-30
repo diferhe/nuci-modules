@@ -62,6 +62,15 @@ inspection.
 - `network`: `globals`, `device`, `bridge-vlan`, `interface`, `route`, `rule`, `rule6`
 - `firewall`: `defaults`, `zone`, `forwarding`, `rule`, `redirect`
 - `dhcp`: `dnsmasq` (common options), `dhcp`, `host`, `domain`, `odhcpd`
+- `wireless`: `wifi-device`, `wifi-iface`, `wifi-mld` (MediaTek SDK MLO), with
+  checks for MLO setups: `wifi-mld` sections are named and have unique
+  `mld_id`s (1–16), every `mld_id` used by an interface exists, at most 3
+  links per MLD, member radios use an `EHT*` htmode, and `wifi-mld` values
+  contain no spaces (the MediaTek driver script splits them on whitespace).
+  Upstream OpenWrt MLO (`mlo = true` with `device` listing radios) is typed too.
+
+Cross-section checks are collected in `openwrtAssertions` and fail the
+evaluation with all messages at once.
 
 ## Caveats (nuci)
 

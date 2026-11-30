@@ -41,4 +41,60 @@
   untyped-named-under-at = {
     openwrt.custom."@thing".x.a = "b";
   };
+
+  # wireless
+  bad-htmode = {
+    openwrt.wireless.wifi-device.radio0.htmode = "EHT640";
+  };
+  mld-id-out-of-range = {
+    openwrt.wireless.wifi-mld.m.mld_id = 17;
+  };
+  anonymous-wifi-mld = {
+    openwrt.wireless."@wifi-mld" = [ { mld_id = 1; } ];
+  };
+  duplicate-mld-id = {
+    openwrt.wireless.wifi-mld = {
+      a.mld_id = 1;
+      b.mld_id = 1;
+    };
+  };
+  mld-member-without-wifi-mld = {
+    openwrt.wireless.wifi-iface.x = {
+      device = "radio0";
+      mld_id = 2;
+    };
+  };
+  mld-too-many-links = {
+    openwrt.wireless = {
+      wifi-mld.m.mld_id = 1;
+      "@wifi-iface" =
+        map
+          (d: {
+            device = d;
+            mld_id = 1;
+          })
+          [
+            "radio0"
+            "radio1"
+            "radio2"
+            "radio3"
+          ];
+    };
+  };
+  mld-link-on-non-eht-radio = {
+    openwrt.wireless = {
+      wifi-device.radio0.htmode = "HE80";
+      wifi-mld.m.mld_id = 1;
+      wifi-iface.x = {
+        device = "radio0";
+        mld_id = 1;
+      };
+    };
+  };
+  mld-value-with-space = {
+    openwrt.wireless.wifi-mld.m = {
+      mld_id = 1;
+      ssid = "my home";
+    };
+  };
 }
