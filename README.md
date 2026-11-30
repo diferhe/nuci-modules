@@ -45,7 +45,7 @@ uci.settings.network.device = [ { _type = "device"; name = "br-lan"; type = "bri
 
 ```nix
 # flake inputs
-nuci-modules.url = "github:<you>/nuci-modules";
+nuci-modules.url = "github:diferhe/nuci-modules";
 
 # deploy script for a router
 router = (nuci-modules.lib.writeUci pkgs ./router.nix).command;
@@ -64,3 +64,8 @@ inspection.
 
 `nix flake check` evaluates `tests/cases.nix` (expected `uci.settings`) and
 `tests/failures.nix` (configurations that must be rejected).
+
+## License
+
+MIT, see `LICENSE`. Option descriptions are adapted from the
+[OpenWrt wiki](https://openwrt.org/docs/guide-user/network/network_configuration).
