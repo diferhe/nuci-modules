@@ -29,20 +29,24 @@ let
 
   json = name: v: pkgs.writeText "${name}.json" (builtins.toJSON v);
 in
-pkgs.runCommand "nuci-modules-eval-tests" { nativeBuildInputs = [ pkgs.jq ]; } ''
-  status=0
-  ${lib.concatStrings (
-    lib.mapAttrsToList (name: r: ''
-      echo "FAIL ${name}: settings differ (expected vs actual)"
-      diff -u <(jq -S . ${json "${name}-expected" r.expected}) <(jq -S . ${json "${name}-actual" r.actual}) || true
+pkgs.runCommand "nuci-modules-eval-tests"
+  {
+    nativeBuildInputs = [ pkgs.jq ];
+  }
+  ''
+    status=0
+    ${lib.concatStrings (
+      lib.mapAttrsToList (name: r: ''
+        echo "FAIL ${name}: settings differ (expected vs actual)"
+        diff -u <(jq -S . ${json "${name}-expected" r.expected}) <(jq -S . ${json "${name}-actual" r.actual}) || true
+        status=1
+      '') badCases
+    )}
+    ${lib.concatMapStrings (name: ''
+      echo "FAIL ${name}: expected an evaluation error, but it evaluated"
       status=1
-    '') badCases
-  )}
-  ${lib.concatMapStrings (name: ''
-    echo "FAIL ${name}: expected an evaluation error, but it evaluated"
-    status=1
-  '') (lib.attrNames badFailures)}
-  echo "${toString (lib.length (lib.attrNames cases))} cases, ${toString (lib.length (lib.attrNames failures))} expected failures"
-  [ $status = 0 ] && touch $out
-  exit $status
-''
+    '') (lib.attrNames badFailures)}
+    echo "${toString (lib.length (lib.attrNames cases))} cases, ${toString (lib.length (lib.attrNames failures))} expected failures"
+    [ $status = 0 ] && touch $out
+    exit $status
+  ''

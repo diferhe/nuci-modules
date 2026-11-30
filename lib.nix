@@ -1,6 +1,6 @@
 { lib }:
 let
-  inherit (lib) types;
+  inherit (lib) types mkOption;
 in
 rec {
   # A UCI option value: a scalar or a list of scalars (`list` in UCI).
@@ -11,6 +11,10 @@ rec {
     types.bool
   ];
   value = types.either scalar (types.listOf scalar);
+
+  # Common option value shapes.
+  strOrList = types.either types.str (types.listOf types.str);
+  port = types.either types.port types.str; # 22, "8000-8080", "80 443"
 
   # Options nobody declared yet still pass through untyped; `null` means
   # "unset" and is dropped before handing the section to nuci.
@@ -25,12 +29,50 @@ rec {
       module
     ];
 
-  # All sections of one type: either named (`{ lan = {…}; }`) or anonymous
-  # (`[ {…} {…} ]`). All definitions of one type must use the same form.
-  sections = sectionType: types.either (types.attrsOf sectionType) (types.listOf sectionType);
+  # Section types without a typed module: named sections under `<type>`,
+  # anonymous ones under `"@<type>"` (checked when translating, see core.nix).
+  freeformSections = types.either (types.attrsOf (section { })) (types.listOf (section { }));
 
-  # Untyped section type, used for everything without a typed module.
-  freeformSections = sections (section { });
+  # Options for one typed section type, to put under `openwrt.<config>`:
+  #   <type>     named sections     { <name> = { … }; }
+  #   "@<type>"  anonymous sections [ { … } ]
+  #
+  #   options.openwrt.network = uci.sectionOptions "interface" {
+  #     description = "…";
+  #     options = { proto = mkOption { … }; };
+  #   };
+  sectionOptions =
+    type:
+    {
+      description,
+      options,
+      example ? null,
+    }:
+    let
+      sectionType = section { inherit options; };
+    in
+    {
+      ${type} = mkOption (
+        {
+          type = types.attrsOf sectionType;
+          default = { };
+          description = ''${description} (named sections; anonymous ones go in `"@${type}"`).'';
+        }
+        // lib.optionalAttrs (example != null) { inherit example; }
+      );
+      "@${type}" = mkOption {
+        type = types.listOf sectionType;
+        default = [ ];
+        description = "${description} (anonymous sections, `@${type}[i]` in UCI).";
+      };
+    };
+
+  # Declares `openwrt.<config>` so that section types without a typed module
+  # still pass through untyped; typed modules add options next to it.
+  freeformConfig = mkOption {
+    type = types.submodule { freeformType = types.attrsOf freeformSections; };
+    default = { };
+  };
 
   # Named sections in UCI: letters, digits and `_`, not starting with a digit.
   validSectionName = name: builtins.match "[a-zA-Z_][a-zA-Z0-9_]*" name != null;

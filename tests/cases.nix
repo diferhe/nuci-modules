@@ -5,7 +5,7 @@
         openwrt.network = {
           globals.globals.ula_prefix = "fd10::/48";
 
-          device = [
+          "@device" = [
             {
               name = "br-lan";
               type = "bridge";
@@ -17,7 +17,7 @@
             }
           ];
 
-          bridge-vlan = [
+          "@bridge-vlan" = [
             {
               device = "br-lan";
               vlan = 10;
@@ -42,7 +42,7 @@
             password = "@wan_pass@";
           };
 
-          route = [
+          "@route" = [
             {
               interface = "lan";
               target = "10.0.0.0/8";
@@ -55,12 +55,16 @@
           };
 
           # section type without a typed module
-          wireguard_wg0 = [ { public_key = "abc"; } ];
+          "@wireguard_wg0" = [ { public_key = "abc"; } ];
         };
 
-        # config package without typed modules
         openwrt.dhcp = {
-          dnsmasq = [ { domain = "lan"; } ];
+          "@dnsmasq" = [
+            {
+              domain = "lan";
+              notinterface = [ "wan" ];
+            }
+          ];
           host.nas = {
             name = "nas";
             mac = "aa:bb:cc:dd:ee:ff";
@@ -138,6 +142,7 @@
           {
             _type = "dnsmasq";
             domain = "lan";
+            notinterface = [ "wan" ];
           }
         ];
         nas = {
@@ -150,6 +155,122 @@
     };
   };
 
+  # Named and anonymous sections of one type side by side.
+  firewall = {
+    modules = [
+      {
+        openwrt.firewall = {
+          "@defaults" = [
+            {
+              input = "REJECT";
+              forward = "REJECT";
+              synflood_protect = true;
+            }
+          ];
+          "@zone" = [
+            {
+              name = "lan";
+              network = [ "lan" ];
+              input = "ACCEPT";
+            }
+          ];
+          zone.docker = {
+            name = "docker";
+            input = "ACCEPT";
+          };
+          "@forwarding" = [
+            {
+              src = "lan";
+              dest = "wan";
+            }
+          ];
+          "@rule" = [
+            {
+              name = "Allow-Ping";
+              src = "wan";
+              proto = "icmp";
+              icmp_type = "echo-request";
+              target = "ACCEPT";
+            }
+          ];
+          "@redirect" = [
+            {
+              name = "ssh";
+              src = "wan";
+              src_dport = 2222;
+              dest = "lan";
+              dest_ip = "192.168.1.98";
+              dest_port = 22;
+              target = "DNAT";
+            }
+          ];
+          # untyped section type
+          include.custom = {
+            path = "/etc/firewall.user";
+            fw4_compatible = true;
+          };
+        };
+      }
+    ];
+    expected.firewall = {
+      defaults = [
+        {
+          _type = "defaults";
+          input = "REJECT";
+          forward = "REJECT";
+          synflood_protect = true;
+        }
+      ];
+      zone = [
+        {
+          _type = "zone";
+          name = "lan";
+          network = [ "lan" ];
+          input = "ACCEPT";
+        }
+      ];
+      docker = {
+        _type = "zone";
+        name = "docker";
+        input = "ACCEPT";
+      };
+      forwarding = [
+        {
+          _type = "forwarding";
+          src = "lan";
+          dest = "wan";
+        }
+      ];
+      rule = [
+        {
+          _type = "rule";
+          name = "Allow-Ping";
+          src = "wan";
+          proto = "icmp";
+          icmp_type = "echo-request";
+          target = "ACCEPT";
+        }
+      ];
+      redirect = [
+        {
+          _type = "redirect";
+          name = "ssh";
+          src = "wan";
+          src_dport = 2222;
+          dest = "lan";
+          dest_ip = "192.168.1.98";
+          dest_port = 22;
+          target = "DNAT";
+        }
+      ];
+      custom = {
+        _type = "include";
+        path = "/etc/firewall.user";
+        fw4_compatible = true;
+      };
+    };
+  };
+
   # Definitions from several modules merge; raw uci.settings still works next to openwrt.*.
   merging = {
     modules = [
@@ -158,17 +279,17 @@
       # Anonymous sections from several modules are concatenated in an order
       # that does not follow file order; pin it with mkBefore/mkAfter/mkOrder
       # where order matters (rules, firewall redirects, ...).
-      { openwrt.network.device = [ { name = "b"; } ]; }
+      { openwrt.network."@device" = [ { name = "b"; } ]; }
       (
         { lib, ... }:
         {
-          openwrt.network.device = lib.mkBefore [ { name = "a"; } ];
+          openwrt.network."@device" = lib.mkBefore [ { name = "a"; } ];
         }
       )
       {
-        uci.settings.firewall.defaults = {
-          _type = "defaults";
-          input = "REJECT";
+        uci.settings.system.ntp = {
+          _type = "timeserver";
+          enabled = true;
         };
       }
     ];
@@ -190,9 +311,9 @@
           }
         ];
       };
-      firewall.defaults = {
-        _type = "defaults";
-        input = "REJECT";
+      system.ntp = {
+        _type = "timeserver";
+        enabled = true;
       };
     };
   };
@@ -201,8 +322,9 @@
   empty = {
     modules = [
       {
-        openwrt.network.device = [ ];
+        openwrt.network."@device" = [ ];
         openwrt.dhcp = { };
+        openwrt.custom."@thing" = [ ];
       }
     ];
     expected = { };

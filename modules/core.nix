@@ -1,11 +1,14 @@
-# Typed `openwrt.<config>.<type>.<name>` (or `openwrt.<config>.<type> = [ … ]`)
-# translated into nuci's untyped `uci.settings`:
+# Typed `openwrt.<config>.<type>.<name>` (named) and `openwrt.<config>."@<type>"`
+# (anonymous) sections translated into nuci's untyped `uci.settings`:
 #
 #   openwrt.network.interface.lan = { proto = "dhcp"; };
-#   openwrt.network.device = [ { name = "br-lan"; } ];
+#   openwrt.network."@device" = [ { name = "br-lan"; } ];
 # becomes
 #   uci.settings.network.lan = { _type = "interface"; proto = "dhcp"; };
 #   uci.settings.network.device = [ { _type = "device"; name = "br-lan"; } ];
+#
+# Named and anonymous sections of one type can be used side by side
+# (`firewall.zone.docker` next to `firewall."@zone"`).
 #
 # nuci replaces exactly the sections it is given (a named section is deleted
 # and rewritten, all anonymous sections of a listed type are deleted and
@@ -21,13 +24,23 @@ let
     cfgName: types:
     lib.concatLists (
       lib.mapAttrsToList (
-        type: sections:
-        if lib.isList sections then
-          lib.optional (sections != [ ]) {
-            key = type;
-            origin = "openwrt.${cfgName}.${type} (anonymous)";
-            value = map (s: { _type = type; } // dropNulls s) sections;
-          }
+        key: sections:
+        let
+          anonymous = lib.hasPrefix "@" key;
+          type = lib.removePrefix "@" key;
+        in
+        if anonymous then
+          lib.throwIfNot (lib.isList sections)
+            ''openwrt.${cfgName}."${key}": anonymous sections must be a list: "${key}" = [ { … } ]''
+            (
+              lib.optional (sections != [ ]) {
+                key = type;
+                origin = ''openwrt.${cfgName}."${key}"'';
+                value = map (s: { _type = type; } // dropNulls s) sections;
+              }
+            )
+        else if lib.isList sections then
+          throw ''openwrt.${cfgName}.${key}: a list means anonymous sections, write openwrt.${cfgName}."@${key}" = [ … ] (or named sections: ${key}.<name> = { … })''
         else
           lib.mapAttrsToList (
             name: s:
@@ -54,14 +67,18 @@ let
     in
     lib.throwIf (clashes != { }) ''
       openwrt.${cfgName}: these definitions map to the same nuci key
-      (a named section must not share its name with another section or with an anonymous section type):
+      (a named section must not share its name with another named section, or with the type of anonymous sections):
       ${lib.concatStringsSep "\n" (
         lib.mapAttrsToList (k: es: "  ${k}: ${lib.concatMapStringsSep ", " (e: e.origin) es}") clashes
       )}
     '' (lib.mapAttrs (_: es: (lib.head es).value) byKey);
 in
 {
-  imports = [ ./network ];
+  imports = [
+    ./network
+    ./firewall
+    ./dhcp
+  ];
 
   options.openwrt = lib.mkOption {
     type = lib.types.submodule {
@@ -69,10 +86,10 @@ in
     };
     default = { };
     description = ''
-      UCI configuration as `<config>.<section type>.<section name> = { … }` for
-      named sections, or `<config>.<section type> = [ { … } ]` for anonymous
-      ones. Section types with a typed module get checked options; everything
-      else is accepted as-is. Use a nuci `@name@` placeholder for secrets.
+      UCI configuration: `<config>.<type>.<name> = { … }` for named sections and
+      `<config>."@<type>" = [ { … } ]` for anonymous ones. Section types with a
+      typed module get checked options; everything else is accepted as-is.
+      Use a nuci `@name@` placeholder for secrets.
     '';
     example = {
       network.interface.lan = {
@@ -80,7 +97,7 @@ in
         proto = "static";
         ipaddr = "192.168.1.1/24";
       };
-      network.device = [
+      network."@device" = [
         {
           name = "br-lan";
           type = "bridge";

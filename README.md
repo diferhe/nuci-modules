@@ -9,7 +9,7 @@ keyed by section type and name, and translates them into `uci.settings`:
 
 ```nix
 openwrt.network.interface.lan = { device = "br-lan"; proto = "static"; ipaddr = "192.168.1.1/24"; };
-openwrt.network.device = [ { name = "br-lan"; type = "bridge"; ports = [ "lan1" "lan2" ]; } ];
+openwrt.network."@device" = [ { name = "br-lan"; type = "bridge"; ports = [ "lan1" "lan2" ]; } ];
 ```
 
 becomes
@@ -21,9 +21,10 @@ uci.settings.network.device = [ { _type = "device"; name = "br-lan"; type = "bri
 
 ## Rules
 
-- `openwrt.<config>.<type>.<name> = { … }` is a named section;
-  `openwrt.<config>.<type> = [ … ]` are anonymous sections. A section type uses
-  one form throughout.
+- `openwrt.<config>.<type>.<name> = { … }` is a named section (`network.lan`);
+  `openwrt.<config>."@<type>" = [ … ]` are anonymous sections (`network.@device[0]`),
+  the same notation UCI uses. Both can be used for one type, e.g. anonymous
+  `firewall."@zone"` next to a named `firewall.zone.docker`.
 - Section types with a typed module (see `modules/`) get checked options and
   documentation. Every section still accepts undeclared options, and
   undeclared configs and section types pass through untyped.
@@ -58,7 +59,20 @@ inspection.
 
 ## Typed so far
 
-`network`: `globals`, `device`, `bridge-vlan`, `interface`, `route`, `rule`, `rule6`.
+- `network`: `globals`, `device`, `bridge-vlan`, `interface`, `route`, `rule`, `rule6`
+- `firewall`: `defaults`, `zone`, `forwarding`, `rule`, `redirect`
+- `dhcp`: `dnsmasq` (common options), `dhcp`, `host`, `domain`, `odhcpd`
+
+## Caveats (nuci)
+
+- **`nuci diff` over-reports removals.** It compares whole config files, while
+  `nuci deploy` only replaces the sections you declare. Sections you leave
+  unmanaged show up as "to remove" in the diff, but a deploy does not touch
+  them. `nuci compile` shows the exact commands a deploy runs.
+- **Sections cannot be removed declaratively.** Leaving a named section out
+  of the config leaves it on the router. Removing it with `uci.rawUci` (e.g.
+  `"uci delete network.old"`) is not idempotent: the next deploy fails because
+  the section is gone. Remove such sections once by hand.
 
 ## Tests
 
