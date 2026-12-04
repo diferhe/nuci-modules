@@ -35,6 +35,15 @@
   typed-list-without-at = {
     openwrt.network.device = [ { name = "br-lan"; } ];
   };
+  # one type both named and anonymous (nuci's @type[N] would hit the named ones)
+  mixed-named-and-anonymous = {
+    openwrt.firewall.zone.docker.name = "docker";
+    openwrt.firewall."@zone" = [ { name = "lan"; } ];
+  };
+  mixed-named-and-anonymous-untyped = {
+    openwrt.fstab.mount.extroot.target = "/overlay";
+    openwrt.fstab."@mount" = [ { target = "/mnt/data"; } ];
+  };
   untyped-list-without-at = {
     openwrt.custom.thing = [ { a = "b"; } ];
   };

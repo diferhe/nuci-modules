@@ -155,7 +155,7 @@
     };
   };
 
-  # Named and anonymous sections of one type side by side.
+  # Anonymous zones next to named sections of other types.
   firewall = {
     modules = [
       {
@@ -173,11 +173,11 @@
               network = [ "lan" ];
               input = "ACCEPT";
             }
+            {
+              name = "docker";
+              input = "ACCEPT";
+            }
           ];
-          zone.docker = {
-            name = "docker";
-            input = "ACCEPT";
-          };
           "@forwarding" = [
             {
               src = "lan";
@@ -228,12 +228,12 @@
           network = [ "lan" ];
           input = "ACCEPT";
         }
+        {
+          _type = "zone";
+          name = "docker";
+          input = "ACCEPT";
+        }
       ];
-      docker = {
-        _type = "zone";
-        name = "docker";
-        input = "ACCEPT";
-      };
       forwarding = [
         {
           _type = "forwarding";

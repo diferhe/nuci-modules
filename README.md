@@ -23,8 +23,11 @@ uci.settings.network.device = [ { _type = "device"; name = "br-lan"; type = "bri
 
 - `openwrt.<config>.<type>.<name> = { … }` is a named section (`network.lan`);
   `openwrt.<config>."@<type>" = [ … ]` are anonymous sections (`network.@device[0]`),
-  the same notation UCI uses. Both can be used for one type, e.g. anonymous
-  `firewall."@zone"` next to a named `firewall.zone.docker`.
+  the same notation UCI uses. Within one config a section type is either named
+  or anonymous, not both (rejected at evaluation time): nuci addresses
+  anonymous sections as `@type[N]`, UCI counts named sections of that type in
+  `N` too, and nuci would write the anonymous sections' options into the
+  named ones.
 - Section types with a typed module (see `modules/`) get checked options and
   documentation. Every section still accepts undeclared options, and
   undeclared configs and section types pass through untyped.
@@ -37,8 +40,9 @@ uci.settings.network.device = [ { _type = "device"; name = "br-lan"; type = "bri
   that does not follow file order. Use `lib.mkBefore` / `lib.mkAfter` /
   `lib.mkOrder` where order matters.
 - nuci replaces exactly the sections it is given: a named section is deleted
-  and rewritten, and all anonymous sections of a listed type are deleted and
-  rewritten. Anything else on the router stays as it is.
+  and rewritten; for a type given as `"@type"`, every section of that type on
+  the router, named ones included, is deleted and the list is written in its
+  place. Anything else on the router stays as it is.
 - Raw `uci.settings`, `uci.packages`, `uci.files`, etc. remain available and
   merge with the generated settings.
 

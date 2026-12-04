@@ -7,12 +7,15 @@
 #   uci.settings.network.lan = { _type = "interface"; proto = "dhcp"; };
 #   uci.settings.network.device = [ { _type = "device"; name = "br-lan"; } ];
 #
-# Named and anonymous sections of one type can be used side by side
-# (`firewall.zone.docker` next to `firewall."@zone"`).
+# A section type is either named or anonymous within one config, never both:
+# nuci addresses anonymous sections as `@type[N]`, and UCI counts named
+# sections of that type in N too, so mixing them makes nuci write the
+# anonymous sections' options into the named ones.
 #
-# nuci replaces exactly the sections it is given (a named section is deleted
-# and rewritten, all anonymous sections of a listed type are deleted and
-# rewritten); everything else on the router is left untouched.
+# nuci replaces exactly the sections it is given: a named section is deleted
+# and rewritten; for a type given as "@type", every section of that type on
+# the router (named ones included) is deleted and the list is written in its
+# place. Everything else on the router is left untouched.
 { lib, config, ... }:
 let
   uci = import ../lib.nix { inherit lib; };
@@ -64,14 +67,26 @@ let
       entries = entriesOf cfgName types;
       byKey = lib.groupBy (e: e.key) entries;
       clashes = lib.filterAttrs (_: es: lib.length es > 1) byKey;
+      mixed = lib.filter (
+        t: lib.hasAttr "@${t}" types && types."@${t}" != [ ] && lib.isAttrs types.${t} && types.${t} != { }
+      ) (lib.attrNames types);
     in
-    lib.throwIf (clashes != { }) ''
-      openwrt.${cfgName}: these definitions map to the same nuci key
-      (a named section must not share its name with another named section, or with the type of anonymous sections):
-      ${lib.concatStringsSep "\n" (
-        lib.mapAttrsToList (k: es: "  ${k}: ${lib.concatMapStringsSep ", " (e: e.origin) es}") clashes
-      )}
-    '' (lib.mapAttrs (_: es: (lib.head es).value) byKey);
+    lib.throwIf (mixed != [ ]) (
+      lib.concatMapStrings (t: ''
+        openwrt.${cfgName}: section type `${t}` is used both named (${lib.concatStringsSep ", " (lib.attrNames types.${t})}) and anonymous ("@${t}").
+        UCI counts named sections in `@${t}[N]`, so nuci would write the anonymous sections into the named ones.
+        Use only "@${t}" = [ … ] or only named ${t}.<name> sections.
+      '') mixed
+    )
+    (
+      lib.throwIf (clashes != { }) ''
+        openwrt.${cfgName}: these definitions map to the same nuci key
+        (a named section must not share its name with another named section, or with the type of anonymous sections):
+        ${lib.concatStringsSep "\n" (
+          lib.mapAttrsToList (k: es: "  ${k}: ${lib.concatMapStringsSep ", " (e: e.origin) es}") clashes
+        )}
+      '' (lib.mapAttrs (_: es: (lib.head es).value) byKey)
+    );
 in
 {
   imports = [
